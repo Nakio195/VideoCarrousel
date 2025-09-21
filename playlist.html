@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Gestionnaire de playlists</title>
+<link rel="stylesheet" href="playlist.css">
+</head>
+<body>
+<h1>Gestionnaire de playlists</h1>
+
+<div class="toolbar">
+  <div class="playlist-controls">
+    <label for="playlistSelect">Playlist :</label>
+    <select id="playlistSelect"></select>
+    <input type="text" id="playlistName" placeholder="Nom de la playlist">
+    <button id="newPlaylistBtn">Nouvelle</button>
+    <button id="loadPlaylistBtn">Charger</button>
+    <button id="savePlaylistBtn">Sauvegarder</button>
+    <button id="openCarousel">▶ Lancer</button>
+  </div>
+
+  <div class="video-controls">
+    <input type="file" id="fileInput" accept="video/mp4" multiple>
+    <button id="addFilesBtn">+ Ajouter vidéos</button>
+  </div>
+</div>
+
+<div id="main">
+  <div class="section">
+    <h2>Bibliothèque</h2>
+    <div id="tabLibrary"></div>
+  </div>
+  <div class="section">
+    <h2>Playlist</h2>
+    <div id="tabPlaylist"></div>
+  </div>
+</div>
+
+<pre id="output"></pre>
+
+<script src="playlist.js"></script>
+</body>
+</html>
