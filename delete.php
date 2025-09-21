@@ -13,7 +13,35 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// Récupération du nom de fichier
+// Supprimer une playlist si param playlist présent
+if (isset($_POST['playlist'])) {
+    $playlist = trim($_POST['playlist']);
+    $base = basename($playlist);
+
+    // Sécurité : ne supprimer que des fichiers JSON
+    if (!preg_match('/^[a-zA-Z0-9._\-\s]+\.json$/', $base)) {
+        http_response_code(400);
+        echo "Nom de playlist invalide";
+        exit;
+    }
+
+    $realPath = realpath($playlistDir . $base);
+    $realDir  = realpath($playlistDir);
+    if (!$realPath || strpos($realPath, $realDir) !== 0 || !is_file($realPath)) {
+        http_response_code(404);
+        echo "Playlist introuvable";
+        exit;
+    }
+
+    if (@unlink($realPath)) {
+        echo "Playlist '{$base}' supprimée.";
+    } else {
+        echo "Échec suppression playlist '{$base}' (permissions ?).";
+    }
+    exit;
+}
+
+// Supprimer une vidéo
 $video = $_POST['video'] ?? '';
 $video = trim($video);
 if ($video === '') {
@@ -22,18 +50,14 @@ if ($video === '') {
     exit;
 }
 
-// Nettoyage / validation du nom (empêche traversée de répertoire)
 $base = basename($video);
-
-// N'accepter que des noms raisonnables (avec extension .mp4)
 if (!preg_match('/^[a-zA-Z0-9._\-\s]+\.mp4$/i', $base)) {
     http_response_code(400);
     echo "Nom de fichier invalide";
     exit;
 }
 
-// Vérifier que la vidéo existe et que le chemin est bien dans le dossier videos/
-$realVideoDir = realpath($videoDir);
+$realVideoDir  = realpath($videoDir);
 $realVideoPath = realpath($videoDir . $base);
 
 if (!$realVideoPath || strpos($realVideoPath, $realVideoDir) !== 0 || !is_file($realVideoPath)) {
@@ -42,17 +66,12 @@ if (!$realVideoPath || strpos($realVideoPath, $realVideoDir) !== 0 || !is_file($
     exit;
 }
 
-// Tentative de suppression du fichier vidéo
 $deletedVideo = false;
-if (@unlink($realVideoPath)) {
-    $deletedVideo = true;
-}
+if (@unlink($realVideoPath)) $deletedVideo = true;
 
-// Supprimer la miniature (jpg ou png) si elle existe
 $thumbBase = pathinfo($base, PATHINFO_FILENAME);
 $deletedThumb = false;
 $thumbCandidates = [$thumbDir . $thumbBase . '.jpg', $thumbDir . $thumbBase . '.jpeg', $thumbDir . $thumbBase . '.png'];
-
 foreach ($thumbCandidates as $t) {
     if (file_exists($t) && @unlink($t)) {
         $deletedThumb = true;
@@ -60,7 +79,7 @@ foreach ($thumbCandidates as $t) {
     }
 }
 
-// Mettre à jour les playlists qui contiennent la vidéo (supprime l'entrée)
+// Mettre à jour les playlists qui contiennent la vidéo
 $playlistsUpdated = 0;
 if (is_dir($playlistDir)) {
     $files = glob($playlistDir . '*.json');
@@ -77,7 +96,6 @@ if (is_dir($playlistDir)) {
         }));
 
         if (count($data) !== $origCount) {
-            // Sauvegarde sécurisée (écriture atomique)
             $tmp = $pfile . '.tmp';
             if (file_put_contents($tmp, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) !== false) {
                 rename($tmp, $pfile);
@@ -89,7 +107,7 @@ if (is_dir($playlistDir)) {
     }
 }
 
-// Construire le message de retour
+// Retour
 $parts = [];
 if ($deletedVideo) $parts[] = "Vidéo '{$base}' supprimée.";
 else $parts[] = "Échec suppression vidéo '{$base}' (permissions ?).";

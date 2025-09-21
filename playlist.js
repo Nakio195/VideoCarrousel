@@ -10,28 +10,35 @@ function updateDesc(path,newDesc){ const v=videos.find(v=>v.path===path); if(v)v
 
 // --- Ajouter vidéo à la playlist ---
 function addVideoToPlaylist(video){
-  const div=document.createElement('div');
-  div.className='video-card';
-  div.draggable=true;
-  const thumb=video.thumbnail ? video.thumbnail : 'thumbnails/default.jpg';
-  div.innerHTML=`
-    <img src="${thumb}" alt="vignette">
-    <input type="text" value="${video.title}" placeholder="Titre">
-    <textarea placeholder="Description">${video.description}</textarea>
-    <button class="deleteBtn">Supprimer</button>
-  `;
-  const img=div.querySelector('img');
-  img.addEventListener('click',()=>{ window.open(video.path,'_blank'); });
-  const inputTitle=div.querySelector('input');
-  const inputDesc=div.querySelector('textarea');
-  inputTitle.addEventListener('change',()=>updateTitle(video.path,inputTitle.value));
-  inputDesc.addEventListener('change',()=>updateDesc(video.path,inputDesc.value));
-  div.querySelector('button').addEventListener('click',()=>{
-    videos=videos.filter(v=>v.path!==video.path);
-    div.remove();
-  });
-  tabPlaylist.appendChild(div);
-  addDnD(div);
+    const div=document.createElement('div');
+    div.className='video-card';
+    div.draggable=true;
+    const thumb=video.thumbnail ? video.thumbnail : 'thumbnails/default.jpg';
+    div.innerHTML=`
+        <img src="${thumb}" alt="vignette">
+        <input type="text" value="${video.title}" placeholder="Titre">
+        <textarea placeholder="Description">${video.description}</textarea>
+        <button class="deleteBtn">Supprimer</button>
+    `;
+
+    // Affecter le clavier aux champs dynamiques
+    attachKeyboardListeners(div.querySelector('input'));
+    attachKeyboardListeners(div.querySelector('textarea'));
+
+    const img=div.querySelector('img');
+    img.addEventListener('click',()=>{ window.open(video.path,'_blank'); });
+
+    const inputTitle=div.querySelector('input');
+    const inputDesc=div.querySelector('textarea');
+    inputTitle.addEventListener('change',()=>updateTitle(video.path,inputTitle.value));
+    inputDesc.addEventListener('change',()=>updateDesc(video.path,inputDesc.value));
+
+    div.querySelector('button').addEventListener('click',()=>{
+        videos=videos.filter(v=>v.path!==video.path);
+        div.remove();
+    });
+    tabPlaylist.appendChild(div);
+    addDnD(div);
 }
 
 // --- Drag & Drop ---
@@ -80,6 +87,8 @@ async function loadLastPlaylist() {
     console.log(`Dernière playlist "${playlistName}" chargée (${savedVideos.length} vidéos).`);
 }
 
+playlistSelect.addEventListener('change', loadPlaylist);
+
 async function loadPlaylists(){
   const res=await fetch('load.php?action=listPlaylists');
   const list=await res.json();
@@ -90,6 +99,9 @@ async function loadPlaylists(){
     playlistSelect.appendChild(opt);
   });
 }
+
+
+
 async function loadPlaylist(){
   const name=playlistSelect.value;
   if(!name) return alert("Sélectionnez une playlist.");
@@ -98,7 +110,6 @@ async function loadPlaylist(){
   refreshPlaylist();
   document.getElementById('playlistName').value=name.replace('.json','');
 }
-function newPlaylist(){ videos=[]; refreshPlaylist(); document.getElementById('playlistName').value=''; }
 
 // --- Ajouter fichiers avec upload + thumbnails ---
 document.getElementById('addFilesBtn').addEventListener('click', async () => {
@@ -157,6 +168,35 @@ document.getElementById('addFilesBtn').addEventListener('click', async () => {
     input.value='';
 });
 
+// Supprimer une playlist
+document.getElementById('deletePlaylistBtn').addEventListener('click', async () => {
+    const name = playlistSelect.value;
+    if (!name) return alert("Sélectionnez une playlist à supprimer.");
+    if (!confirm(`Voulez-vous vraiment supprimer la playlist "${name}" ?`)) return;
+
+    // Envoi du nom de la playlist dans le POST
+    const form = new FormData();
+    form.append('playlist', name);
+
+    const res = await fetch('delete.php', { method: 'POST', body: form });
+    const text = await res.text();
+    alert(text);
+
+    // Recharger la liste des playlists
+    await loadPlaylists();
+
+    // Si des playlists restent, sélectionner la première
+    if (playlistSelect.options.length > 0) {
+        playlistSelect.selectedIndex = 0;
+        await loadPlaylist(); // charger automatiquement la playlist sélectionnée
+    } else {
+        // Sinon, vider la playlist actuelle
+        videos = [];
+        refreshPlaylist();
+        document.getElementById('playlistName').value = '';
+    }
+});
+
 // --- Sauvegarder playlist ---
 document.getElementById('savePlaylistBtn').addEventListener('click',async()=>{
   const name=document.getElementById('playlistName').value.trim();
@@ -212,22 +252,19 @@ window.addEventListener("DOMContentLoaded", async () => {
 
 });
 
-async function openCarouselInNewTab(videosToPlay){
-    const w = window.open(); // nouvel onglet
-    const res = await fetch('carousel.php', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify(videosToPlay)
-    });
-    const html = await res.text();
-    w.document.write(html);
+// --- Fonction pour lancer le carrousel sur la page courante ---
+async function launchCarousel(videosToPlay) {
+    // Sauvegarder les vidéos dans sessionStorage
+    sessionStorage.setItem('carouselVideos', JSON.stringify(videosToPlay));
+    localStorage.setItem('lastPlaylist', JSON.stringify({videos, playlistName}));
+    // Redirection vers carousel.php
+    window.location.href = 'carousel.php';
 }
 
-// Lancement du carousel
-document.getElementById('openCarousel').addEventListener('click', async ()=>{
+// --- Bouton Lancer ---
+document.getElementById('openCarousel').addEventListener('click', () => {
     const playlistName = document.getElementById('playlistName').value || 'default';
-    localStorage.setItem('lastPlaylist', JSON.stringify({videos, playlistName}));
-    await openCarouselInNewTab(videos);
+    launchCarousel(videos);
 });
 
 let inactivityTime = 100; // secondes
@@ -252,6 +289,84 @@ function resetInactivityTimer() {
     document.addEventListener(evt, resetInactivityTimer, false);
 });
 
+
+// Clavier Visuel
+let currentInput = null;
+const keyboardContainer = document.getElementById('keyboardContainer');
+let shift = false;
+// Créer le clavier
+let keyboard = new SimpleKeyboard.default({
+    onChange: input => {
+        if (currentInput) currentInput.value = input;
+    },
+    onKeyPress: button => {
+        if (button === "{enter}" || button === "{close}") {
+            closeKeyboard();
+        }
+        if (button === "{bksp}") {
+            if (currentInput) currentInput.value = currentInput.value.slice(0, -1);
+            keyboard.setInput(currentInput.value);
+        }
+        else if (button === "{shift}")
+        {
+            shift = !shift;
+            keyboard.setOptions({
+                layoutName: shift ? "shift" : "default"
+            });
+        }
+    },
+    theme: "hg-theme-default hg-layout-default",
+    layout: {
+        default: [
+            "& é \" ' ( - è _ ç à ) = {bksp}",
+            "a z e r t y u i o p ^ $",
+            "q s d f g h j k l m ù *",
+            "{shift} < w x c v b n , ; : ! {shift}",
+            "{space} {enter}"
+        ],
+        shift: [
+            "1 2 3 4 5 6 7 8 9 0 ° + {bksp}",
+            "A Z E R T Y U I O P ¨ µ",
+            "Q S D F G H J K L M % %",
+            "{shift} > W X C V B N ? . / {shift}",
+            "{space} {enter}"
+        ]
+    }
+});
+
+// Fonction pour fermer clavier
+function closeKeyboard() {
+    currentInput = null;
+    if (keyboardContainer) keyboardContainer.style.display = 'none';
+}
+
+// Ouvrir le clavier sur focus d'un input/textarea
+document.querySelectorAll('input[type="text"], textarea').forEach(input => {
+    input.addEventListener('focus', e => {
+        currentInput = e.target;
+        keyboard.setInput(currentInput.value || '');
+        if (keyboardContainer) keyboardContainer.style.display = 'block';
+    });
+});
+
+// Fermer le clavier si on clique ailleurs
+document.addEventListener('click', e => {
+    if (!keyboardContainer.contains(e.target) &&
+        !(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+        closeKeyboard();
+    }
+});
+
+
+function attachKeyboardListeners(el) {
+    el.addEventListener('focus', e => {
+        currentInput = e.target;
+        keyboard.setInput(currentInput.value || '');
+        keyboardContainer.style.display = 'block';
+    });
+}
+
+
 // Démarrer le timer au chargement
 resetInactivityTimer();
 
@@ -261,6 +376,4 @@ loadLibrary();
 
 
 // --- Initialisation ---
-document.getElementById('loadPlaylistBtn').addEventListener('click',loadPlaylist);
-document.getElementById('newPlaylistBtn').addEventListener('click',newPlaylist);
 loadPlaylists();

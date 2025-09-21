@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <title>Gestionnaire de playlists</title>
+
+<link rel="stylesheet" href="vendor/simple-keyboard/index.css">
+<script src="vendor/simple-keyboard/index.js"></script>
+
 <link rel="stylesheet" href="playlist.css">
 </head>
 <body>
@@ -10,13 +14,13 @@
 
 <div class="toolbar">
   <div class="playlist-controls">
-    <label for="playlistSelect">Playlist :</label>
+    <label for="playlistSelect"><b>Playlist :</b></label>
     <select id="playlistSelect"></select>
+    <button class="deleteBtn" id="deletePlaylistBtn">Supprimer</button>
+    <br/>
     <input type="text" id="playlistName" placeholder="Nom de la playlist">
-    <button id="newPlaylistBtn">Nouvelle</button>
-    <button id="loadPlaylistBtn">Charger</button>
     <button id="savePlaylistBtn">Sauvegarder</button>
-    <button id="openCarousel">▶ Lancer</button>
+    <button class="addBtn" id="openCarousel">▶ Lancer</button>
   </div>
 
   <div class="video-controls">
@@ -35,6 +39,8 @@
     <div id="tabPlaylist"></div>
   </div>
 </div>
+
+<div id="keyboardContainer" class="simple-keyboard" style="position:fixed; bottom:0; left:50%; transform: translateX(-50%); width:100%; max-width:1000px; margin:auto; display:none; z-index:1000;"></div>
 
 <pre id="output"></pre>
 

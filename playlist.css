@@ -49,6 +49,66 @@ button {
     transition: 0.2s;
 }
 
+.playlists-container {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+#playlistsList {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+.playlist-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    border-bottom: 1px solid #eee;
+    background: #fff;
+}
+
+.playlist-item:last-child { border-bottom: none; }
+
+.playlist-item span {
+    flex: 1;
+    cursor: pointer;
+}
+
+.playlist-item button {
+    margin-left: 4px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: none;
+    cursor: pointer;
+    color: white;
+}
+
+.playlist-item .playBtn { background: #329645; }
+.playlist-item .playBtn:hover { background: #2c893e; }
+
+.playlist-item .deleteBtn { background: #a71d2a; }
+.playlist-item .deleteBtn:hover { background: #80001a; }
+
+#addPlaylistBtn {
+    padding: 6px 12px;
+    border-radius: 4px;
+    border: none;
+    background: #007BFF;
+    color: white;
+    cursor: pointer;
+    margin-top: 4px;
+}
+
+#addPlaylistBtn:hover { background: #0056b3; }
+
 button:hover {
     background: #0056b3;
 }
@@ -76,6 +136,14 @@ button:hover {
     color: #333;
     border-bottom: 1px solid #ddd;
     padding-bottom: 5px;
+}
+
+.video-controls
+{
+    display: flex;
+    gap: 6px;
+    margin-top: 20px;
+    flex-wrap: wrap;
 }
 
 /* --- Bibliothèque et playlist --- */

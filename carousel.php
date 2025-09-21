@@ -8,7 +8,7 @@ if(!$playlist) $playlist = [];
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Video Carousel</title>
+<title>Video Carrousel</title>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
 body, html { height:100%; overflow:hidden; font-family: Arial,sans-serif; }
@@ -30,7 +30,7 @@ body, html { height:100%; overflow:hidden; font-family: Arial,sans-serif; }
   left: 0;
   width: 100%;
   height: 100%;
-  background: url('background.jpg') no-repeat center center;
+  color: black;
   background-size: cover;
   filter: blur(8px);
   z-index: -1;
@@ -103,29 +103,34 @@ video {
 </head>
 <body>
 
-<div class="carousel-container">
-<div class="carousel">
-<?php foreach($playlist as $v): ?>
-  <div class="carousel-item">
-    <video 
-      src="<?=htmlspecialchars($v['path'])?>" 
-      poster="<?=htmlspecialchars($v['thumbnail'] ?? 'thumbnails/default.jpg')?>" 
-      preload="auto"  <!-- charge la vidéo en arrière-plan -->
-      muted
-    ></video>
-    <p class="description"><?=htmlspecialchars($v['description'])?></p>
-  </div>
-<?php endforeach; ?>
-</div>
 
-  <div class="nav-buttons">
+<div class="carousel-container">
+
+<div class="carousel"></div>
+
+<div class="nav-buttons">
     <button class="prev">Prev</button>
     <button class="next">Next</button>
   </div>
 </div>
 
 <div class="overlay"></div>
+
+
+
 <script>
+const playlist = JSON.parse(sessionStorage.getItem('carouselVideos') || '[]');
+const carousel = document.querySelector('.carousel');
+
+playlist.forEach(v => {
+    const div = document.createElement('div');
+    div.className = 'carousel-item';
+    div.innerHTML = `
+        <video src="${v.path}" poster="${v.thumbnail || 'thumbnails/default.jpg'}" preload="auto"></video>
+        <p class="description">${v.title || ''}</p>
+    `;
+    carousel.appendChild(div);
+});
 
 class VideoManager {
   constructor(videos, overlay){
@@ -322,42 +327,6 @@ container.addEventListener('pointerup', e => {
 });
 </script>
 
-<script>
-const items = Array.from(document.querySelectorAll('.carousel-item video'));
-const overlay = document.querySelector('.overlay');
-const manager = new VideoManager(items, overlay);
-
-let currentIndex = 0;
-const totalItems = items.length;
-
-function showItem(index){
-    if(index<0) currentIndex = totalItems-1;
-    else if(index>=totalItems) currentIndex = 0;
-    else currentIndex = index;
-    document.querySelector('.carousel').style.transform = `translateX(${-currentIndex*100}%)`;
-    manager.currentIndex = currentIndex;
-    manager.updateDebug();
-}
-
-document.querySelector('.prev').addEventListener('click', ()=>showItem(currentIndex-1));
-document.querySelector('.next').addEventListener('click', ()=>showItem(currentIndex+1));
-
-// Swipe
-let startX=0,endX=0;
-const threshold=50;
-const container=document.querySelector('.carousel-container');
-container.addEventListener('pointerdown', e=>{startX=e.clientX;});
-container.addEventListener('pointerup', e=>{
-    endX=e.clientX;
-    const diff=endX-startX;
-    if(Math.abs(diff)>threshold){
-        if(diff<0) showItem(currentIndex+1);
-        else showItem(currentIndex-1);
-    }
-});
-
-showItem(0);
-</script>
 </body>
 </html>
 
