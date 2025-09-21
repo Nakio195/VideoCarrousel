@@ -258,7 +258,7 @@ async function launchCarousel(videosToPlay) {
     sessionStorage.setItem('carouselVideos', JSON.stringify(videosToPlay));
     localStorage.setItem('lastPlaylist', JSON.stringify({videos, playlistName}));
     // Redirection vers carousel.php
-    window.location.href = 'carousel.php';
+    window.location.href = 'carousel.html';
 }
 
 // --- Bouton Lancer ---
@@ -267,27 +267,36 @@ document.getElementById('openCarousel').addEventListener('click', () => {
     launchCarousel(videos);
 });
 
-let inactivityTime = 100; // secondes
+let inactivityTime = 10; // secondes
 let inactivityTimer;
 let triggered = false; // pour ne déclencher qu'une seule fois
+let autoRedirectEnabled = true; // permet de bloquer la redirection
 
 function resetInactivityTimer() {
-    if(triggered) return;
+    if (triggered || !autoRedirectEnabled) return;
     clearTimeout(inactivityTimer);
     inactivityTimer = setTimeout(async () => {
         const last = localStorage.getItem('lastPlaylist');
-        if(last){
+        if (last) {
             triggered = true;
-            const {videos, playlistName} = JSON.parse(last);
+            const { videos, playlistName } = JSON.parse(last);
             console.log("Inactivité détectée, lancement automatique de la playlist :", playlistName);
-            await openCarouselInNewTab(videos);
+            await launchCarousel(videos);
         }
     }, inactivityTime * 1000);
 }
-// Écoute des interactions
-['click'].forEach(evt => {
-    document.addEventListener(evt, resetInactivityTimer, false);
+
+// Désactive définitivement la redirection dès la première interaction
+["click", "keydown", "touchstart"].forEach(evt => {
+    document.addEventListener(evt, () => {
+        autoRedirectEnabled = false;
+        clearTimeout(inactivityTimer);
+        console.log("Auto-redirection désactivée suite à une interaction utilisateur");
+    }, { once: true });
 });
+
+// Lancer le timer au chargement de la page
+resetInactivityTimer();
 
 
 // Clavier Visuel

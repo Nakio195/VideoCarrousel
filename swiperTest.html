@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Swiper Video Carousel</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #000;
+    }
+    .swiper {
+      width: 100%;
+      height: 100vh;
+    }
+    .swiper-slide {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #000;
+      position: relative;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      cursor: pointer;
+    }
+    /* Overlay Play */
+    .play-overlay {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 64px;
+      color: white;
+      background: rgba(0,0,0,0.4);
+      border-radius: 50%;
+      width: 100px;
+      height: 100px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: 0.3s;
+      z-index: 10;
+    }
+
+    .play-overlay svg {
+  width: 40px;
+  height: 40px;
+  fill: white;
+}
+
+    .play-overlay.hidden {
+      display: none;
+    }
+    /* Barre de progression */
+    .progress-container {
+      position: absolute;
+      bottom: 20px;
+      left: 0;
+      width: 99%;
+      padding: 0 20px;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.5s;
+    }
+    .progress-container.visible {
+      opacity: 1;
+    }
+    .progress-bar {
+      width: 100%;
+      appearance: none;
+      height: 5px;
+      background: rgba(255,255,255,0.3);
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+    }
+    .progress-bar::-webkit-slider-thumb {
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: white;
+      cursor: pointer;
+    }
+    /* Boutons Swiper */
+    .swiper-button-next,
+    .swiper-button-prev {
+      color: white;
+    }
+
+    video, .swiper, .swiper-slide 
+    {
+        cursor: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="swiper">
+  <div class="swiper-wrapper" id="videoWrapper"></div>
+  <!-- Flèches navigation -->
+  <div class="swiper-button-next"></div>
+  <div class="swiper-button-prev"></div>
+</div>
+
+<script src="vendor/swiper/swiper-bundle-min.js"></script>
+<script>
+  // Exemple playlist
+  // sessionStorage.setItem("carouselVideos", JSON.stringify([
+  //   { path: "video1.mp4" },
+  //   { path: "video2.mp4" },
+  //   { path: "video3.mp4" }
+  // ]));
+
+  const videos = JSON.parse(sessionStorage.getItem("carouselVideos") || "[]");
+  const wrapper = document.getElementById("videoWrapper");
+
+  videos.forEach((v, idx) => {
+    const slide = document.createElement("div");
+    slide.className = "swiper-slide";
+    slide.innerHTML = `
+      <video preload="auto" playsinline>
+        <source src="${v.path}" type="video/mp4">
+      </video>
+      <div class="play-overlay" id="overlay-${idx}">▶</div>
+      <div class="progress-container" id="progress-${idx}">
+        <input type="range" class="progress-bar" value="0" min="0" max="100">
+      </div>
+    `;
+    wrapper.appendChild(slide);
+  });
+
+  let playState = false;
+  let hideTimeout;
+  const swiper = new Swiper('.swiper', {
+    loop: true,
+    navigation: {
+      nextEl: ".swiper-button-next",
+      prevEl: ".swiper-button-prev",
+    },
+    on: {
+      slideChange: () => {
+        document.querySelectorAll("video").forEach(v => {
+          v.pause();
+          v.currentTime = 0;
+        });
+        playState = false;
+        updateOverlays();
+      }
+    }
+  });
+
+  function updateOverlays() {
+    document.querySelectorAll(".play-overlay").forEach(o => o.classList.remove("hidden"));
+  }
+
+  function showProgressTemporarily(progressContainer) {
+    progressContainer.classList.add("visible");
+    clearTimeout(hideTimeout);
+    hideTimeout = setTimeout(() => {
+      if (playState) progressContainer.classList.remove("visible");
+    }, 2000);
+  }
+
+  document.querySelectorAll(".swiper-slide").forEach((slide, idx) => {
+    const overlay = slide.querySelector(".play-overlay");
+    const video = slide.querySelector("video");
+    const progressContainer = slide.querySelector(".progress-container");
+    const progressBar = slide.querySelector(".progress-bar");
+
+    overlay.addEventListener("click", () => {
+      playVideo(video, overlay, progressContainer);
+    });
+
+    video.addEventListener("click", () => {
+      if (!swiper.slides[swiper.activeIndex].contains(video)) return;
+      if (video.paused) {
+        playVideo(video, overlay, progressContainer);
+      } else {
+        video.pause();
+        overlay.classList.remove("hidden");
+        playState = false;
+        showProgressTemporarily(progressContainer);
+      }
+    });
+
+    video.addEventListener("pause", () => {
+      overlay.classList.remove("hidden");
+      playState = false;
+      showProgressTemporarily(progressContainer);
+    });
+
+    video.addEventListener("play", () => {
+      overlay.classList.add("hidden");
+      playState = true;
+      showProgressTemporarily(progressContainer);
+    });
+
+    video.addEventListener("timeupdate", () => {
+      const percent = (video.currentTime / video.duration) * 100;
+      progressBar.value = percent;
+    });
+
+    progressBar.addEventListener("input", () => {
+      video.currentTime = (progressBar.value / 100) * video.duration;
+      showProgressTemporarily(progressContainer);
+    });
+  });
+
+  function playVideo(video, overlay, progressContainer) {
+    video.muted = false;
+    video.play().then(() => {
+      overlay.classList.add("hidden");
+      playState = true;
+      showProgressTemporarily(progressContainer);
+    }).catch(err => console.log("Play bloqué:", err));
+  }
+
+  updateOverlays();
+</script>
+</body>
+</html>
